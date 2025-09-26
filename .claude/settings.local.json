@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run build:*)",
+      "Bash(npx tsc:*)",
+      "Bash(node:*)",
+      "Bash(rg:*)",
+      "Bash(grep:*)",
+      "WebFetch(domain:ai.google.dev)",
+      "Bash(python manage.py:*)",
+      "Bash(python3 manage.py makemigrations:*)"
+    ]
+  },
+  "enableAllProjectMcpServers": false
+}

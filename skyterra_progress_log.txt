@@ -1,0 +1,235 @@
+# SkyTerra Progress Log
+
+## Audit Summary (2025-08-07)
+
+This log tracks the systematic audit and improvement of the SkyTerra platform. Each entry represents a concrete task performed.
+
+### Completed Tasks
+
+- [x] **(Infra) Initial Project Cleanup:**
+    - Removed duplicate `.env.example`.
+    - Corrected `.gitignore` to properly ignore the `media` directory.
+    - Standardized startup scripts (`.sh` and `.bat`) for portability and correctness.
+    - Removed redundant root `package.json` and `package-lock.json`.
+    - Pinned `stripe` dependency in `requirements.txt` to version `12.2.0`.
+
+- [x] **(Frontend) Refactored `Login.jsx` Component:**
+    - **Problem:** Hardcoded API URLs, no-op email login, no user feedback or error handling.
+    - **Fix:** Replaced hardcoded URLs with centralized config. Implemented API call logic for email login using `axios`. Added loading indicators (`CircularProgress`) and error display (`Alert`) for better UX.
+
+- [x] **(Backend) Optimized Property List Endpoint (`PropertyViewSet`):**
+    - **Problem:** N+1 query issue causing excessive database calls when fetching property lists.
+    - **Fix:** Implemented `select_related('owner')` and `prefetch_related('images')` to efficiently load related objects, drastically reducing DB queries.
+
+- [x] **(Backend) Optimized Property List Payload:**
+    - **Problem:** `PropertyListSerializer` included the large `boundary_polygon` field, increasing payload size unnecessarily.
+    - **Fix:** Removed `boundary_polygon` from the list serializer. It remains available in the detail view (`PropertySerializer`).
+
+- [x] **(Backend) Critical Security Fix in `PropertyViewSet`:**
+    - **Problem:** Missing object-level permission checks allowed any authenticated user to `DELETE` any property.
+    - **Fix:** Created a reusable `IsOwnerOrAdmin` permission class. Applied it to the `PropertyViewSet` to ensure only the owner or an admin can modify or delete a property. Refactored the view to remove redundant manual checks.
+
+- [x] **(Backend) Implemented Stripe Webhook and Subscription Management:**
+    - **Problem:** No reliable mechanism to track user subscriptions or confirm payments from Stripe. Missing webhook endpoint.
+    - **Fix:** Created `Subscription` model to store user subscription status. Implemented `StripeWebhookView` to securely handle Stripe events (e.g., `checkout.session.completed`, `customer.subscription.updated`). Updated `CreateCheckoutSessionView` to reuse existing Stripe customer IDs.
+
+### Completed Tasks – Production Ready (2025-08-07)
+
+- [x] **(Security/Infra) Backend hardening y producción-ready:**
+    - Agregado `corsheaders` al `MIDDLEWARE` y configuración CORS/CSRF por variables de entorno (`CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`).
+    - Cookies JWT seguras y `SameSite=None` en producción; `SECURE_SSL_REDIRECT`, HSTS y `SECURE_PROXY_SSL_HEADER` configurados.
+    - `ACCOUNT_DEFAULT_HTTP_PROTOCOL` dinámico (http en dev, https en prod).
+    - Soporte Postgres via `DATABASE_URL` con `dj-database-url` (mantiene SQLite en dev).
+    - CSP `frame-ancestors` incluyendo `CLIENT_URL` y YouTube; agregado middleware `django-csp`.
+    - Variables Stripe centralizadas en settings: `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`.
+
+- [x] **(Payments) Checkout y Webhook robustos:**
+    - `CreateCheckoutSessionView`: eliminado `payment_method_types` para suscripciones (Stripe infiere según `price`); agregado fallback para auto-seleccionar un `price` recurrente activo si el frontend no envía `priceId`.
+    - Webhook: idempotencia con nuevo modelo `StripeEvent`; manejo de eventos `checkout.session.completed`, `invoice.payment_succeeded/failed`, `customer.subscription.updated/deleted`.
+    - Migración `payments.0003_add_stripe_event` aplicada.
+
+- [x] **(Frontend) Integración con Stripe en test:**
+    - `api.js`: soporte `VITE_API_BASE_URL` y CSRF headers; logs reducidos en producción.
+    - `CheckoutPage.jsx`: `priceId` ahora es opcional; el backend auto-selecciona un `price` mensual/anual si está omitido.
+    - `PricingPage.jsx`: `priceId` placeholders vaciados para usar el fallback durante pruebas.
+
+- [x] **(DevEnv) Dependencias y tooling:**
+    - `backend/requirements.txt`: agregado `dj-database-url` y `django-csp`.
+    - `env.example` actualizado con claves CORS/CSRF y `DATABASE_URL`.
+
+- [x] **(Payments) Bitcoin vía Coinbase Commerce - Compliance empresarial:**
+    - **Decisión estratégica:** Revertir de BTCPay Server autocustodiado a Coinbase Commerce.
+    - **Razón:** Coinbase es empresa pública cotizada con compliance KYC/AML establecido, vs implementación propia.
+    - Removidos modelos `BTCPayInvoice`/`BTCPayEvent` y endpoints relacionados.
+    - Frontend simplificado: solo `/api/payments/bitcoin/create-charge/` de Coinbase Commerce.
+    - Settings limpiado: removidas variables `BTCPAY_*`, foco en `COINBASE_COMMERCE_*`.
+
+- [x] **(Production Infrastructure) Configuración completa para AWS/Docker:**
+    - **Deployment:** `docker-compose.prod.yml` con Nginx reverse proxy, SSL termination.
+    - **Development:** `docker-compose.yml` actualizado con Postgres 15 + Redis + healthchecks.
+    - **Backend:** `Dockerfile` optimizado con Gunicorn, usuario no-root, dependencias mínimas.
+    - **Nginx:** configuración completa en `nginx/nginx.conf`:
+        - Rate limiting: 10req/s API general, 5req/min para auth/payments.
+        - SSL moderno (TLS 1.2/1.3), HSTS, headers de seguridad.
+        - Archivos estáticos optimizados con cache headers.
+        - Protección DDoS básica y configuración para Let's Encrypt.
+
+- [x] **(Security Standards) Django deployment checklist aplicado:**
+    - **HTTPS:** `SECURE_SSL_REDIRECT`, `SECURE_HSTS_SECONDS=31536000` (1 año).
+    - **Cookies:** `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE` en producción.
+    - **Headers:** `X_FRAME_OPTIONS=DENY`, `SECURE_CONTENT_TYPE_NOSNIFF=True`.
+    - **XSS:** `SECURE_BROWSER_XSS_FILTER=True`.
+    - **Cache:** Redis configurado con `django-redis` para performance.
+    - **AWS S3:** `django-storages` + `boto3` para archivos estáticos/media en producción.
+
+- [x] **(Environment & Dependencies) Production configuration:**
+    - **Requirements:** agregados `redis`, `django-redis`, `boto3`, `django-storages`.
+    - **Environment:** `env.production.example` con template completo:
+        - AWS (RDS PostgreSQL, ElastiCache Redis, S3).
+        - Stripe Live keys, Coinbase Commerce production.
+        - SES para email, Sentry para monitoring opcional.
+        - Security headers y variables de deployment.
+    - **Cache strategy:** Redis como cache principal, configurado para AWS ElastiCache.
+    - **Database:** settings preparados para AWS RDS con `DATABASE_URL`.
+
+### Issues Identificados (2025-08-07 22:45)
+
+- [x] **(Dev Server HTTPS Error - FIXED):** Django development server solo soporta HTTP pero frontend intentaba HTTPS:
+    - **Error:** "You're accessing the development server over HTTPS, but it only supports HTTP"
+    - **Causa:** Vite proxy config tenía `secure: true` forzando validación SSL en desarrollo
+    - **Fix aplicado:** `frontend/vite.config.js` → `secure: false` para permitir HTTP en desarrollo local
+    - **Estado:** Ambos servidores levantados (backend :8000, frontend :3000) con proxy HTTP correcto
+
+- [x] **(Payments) Bitcoin autocustodia con BTCPay Server (estándar abierto):**
+    - Backend: nuevos modelos `BTCPayInvoice` y `BTCPayEvent` para auditoría e idempotencia.
+    - Endpoints:
+        - `POST /api/payments/btcpay/create-invoice/` crea factura BTCPay y devuelve `checkoutLink`.
+        - `POST /api/payments/btcpay/webhook/` (HMAC) actualiza estados: new/processing/paid/confirmed/complete/invalid/expired.
+    - Settings: variables `BTCPAY_HOST`, `BTCPAY_API_KEY`, `BTCPAY_STORE_ID`, `BTCPAY_WEBHOOK_SECRET`.
+    - Frontend: `CheckoutPage.jsx` ahora usa BTCPay por defecto para “Pagar con Bitcoin”.
+    - Coinbase queda opcional para fallback/compatibilidad; endpoints se mantienen.
+
+- [x] **(CORS/Proxy) Estabilización entorno local:**
+    - `api.js` y `environment.js`: forzar `'/api'` en localhost para evitar `ERR_SSL_PROTOCOL_ERROR` y CORS.
+
+- [x] **(DB) Camino a producción con PostgreSQL:**
+    - `settings.py` ya soporta `DATABASE_URL` (Postgres). Añadido `docker-compose.yml` con Postgres para dev.
+    - Documentación README actualizada para front en 3000 y proxy `/api`.
+
+### Next Steps – Deploy Readiness
+- Preparar BTCPay en producción (stack oficial) con dominio TLS y tienda configurada, crear API Key y webhook HMAC hacia `/api/payments/btcpay/webhook/`.
+- Configurar `DATABASE_URL` Postgres gestionado (RDS) y `USE_S3=True` si se activará S3 para estáticos/media.
+
+### Operational Notes
+
+- Backend comprobado con `python manage.py check` sin issues. Migraciones aplicadas.
+- Para pruebas locales: configurar `.env` de backend con claves Stripe TEST, ejecutar `stripe listen --forward-to localhost:8000/api/payments/webhook/` y copiar `whsec_...` en `STRIPE_WEBHOOK_SECRET`.
+- En producción: definir dominios reales en `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, usar Postgres, `DEBUG=False` y TLS.
+
+- [x] **(Backend) Audited and Secured `support_tickets` App:**
+    - **Problem 1:** `TicketResponseViewSet` only allowed admins to view responses, preventing users from seeing replies to their own tickets.
+    - **Fix 1:** Modified `TicketResponseViewSet` permissions and queryset to allow authenticated users to view responses to their own tickets, while admins can view all.
+    - **Problem 2:** `TicketViewSet` had redundant and less secure permission logic, potentially allowing unauthorized access to ticket details.
+    - **Fix 2:** Refactored `TicketViewSet` to use the `IsOwnerOrAdmin` permission class for modification/deletion, ensuring proper object-level security. Simplified `get_queryset` as the permission class now handles authorization.
+
+- [x] **(Frontend) Improved `PropertyDetails.jsx` Component:**
+    - **Problem 1:** Typo in `Login.jsx` (`e.targe.value`) prevented password input.
+    - **Fix 1:** Corrected typo to `e.target.value`.
+    - **Problem 2:** `isFavorited` state was incorrectly destructured, causing favorite functionality to fail.
+    - **Fix 2:** Corrected `useState` destructuring.
+    - **Problem 3:** Property images were hardcoded/simulated instead of fetched from the backend.
+    - **Fix 3:** Implemented fetching real images using `imageService.getPropertyImages(id)`.
+    - **Problem 4:** Unused `countryFlightPaths` variable.
+    - **Fix 4:** Removed dead code.
+    - **Problem 5:** `axios.post('/api/property-visits/')` used a relative URL, potentially failing in production.
+    - **Fix 5:** Updated to use `config.api.baseURL` for robustness.
+    - **Problem 6:** `Pano2VRViewer` was rendered multiple times, impacting performance.
+    - **Fix 6:** Refactored to render a single `Pano2VRViewer` instance and use a selection mechanism for tours.
+
+- [x] **(Frontend & Backend) Implemented Persistence for Additional Property Fields:**
+    - **Problem:** `PropertyForm.jsx` collected data for `terrain`, `access`, `legalStatus`, and `utilities`, but these were not persisted to the backend.
+    - **Fix:**
+        - Added `terrain`, `access`, `legal_status`, and `utilities` fields to the `Property` model in `backend/properties/models.py`.
+        - Created and applied new database migrations for these model changes.
+        - Updated `PropertySerializer` in `backend/properties/serializers.py` to include the new fields.
+        - Updated `initialFormState` and `useEffect` in `PropertyForm.jsx` to correctly handle these fields.
+        - Modified `handleChange` in `PropertyForm.jsx` to manage the `utilities` array.
+        - Updated `preparePropertyData` in `frontend/src/services/api.js` to correctly map and send these new fields to the backend.
+
+- [x] **(Backend) Unit Test for `IsOwnerOrAdmin` Permission:**
+    - **Problem:** Critical security permission lacked dedicated unit tests.
+    - **Fix:** Created `backend/skyterra_backend/tests/test_permissions.py` with a comprehensive `APITestCase` to verify `IsOwnerOrAdmin` behavior for various user roles and HTTP methods. Tests passed successfully.
+
+### Next Steps & Recommendations
+
+#### P1: High-Priority Tasks
+
+1.  **User Experience (UX) & UI Review - Property Creation/Editing Flow:**
+    - **Objective:** Improve usability and create a more polished user interface for the property creation and editing process.
+    - **Next Action:** Conduct a full walkthrough of the property creation and editing flow, focusing on `CreateProperty.jsx` and `PropertyForm.jsx`, to identify UI inconsistencies, confusing interactions, and areas for improved user guidance.
+
+#### P2: Medium-Priority Tasks
+
+2.  **Documentation Overhaul:**
+    - **Objective:** Create clear, comprehensive, and up-to-date documentation.
+    - **Next Action:** Begin by rewriting the root `README.md` to reflect the current state of the project and provide clear setup instructions.
+
+#### P3: Low-Priority Tasks
+
+3.  **Testing Strategy Enhancement:**
+    - **Objective:** Increase test coverage and ensure application stability.
+    - **Next Action:** Write a unit test for the new `IsOwnerOrAdmin` permission class to ensure it behaves as expected.
+
+### Production Rollout Plan (2025-08-09)
+
+- [ ] Domains and TLS
+  - Acquire/confirm domains: `app.skyterra.cl` (frontend), `api.skyterra.cl` (backend).
+  - CloudFront distribution for frontend (S3 origin) with TLS (ACM cert) and HTTP/2.
+  - Nginx reverse proxy for backend with Let’s Encrypt certificates; enable HSTS.
+
+- [ ] Backend Infrastructure
+  - Deploy containerized backend (Gunicorn) to EC2/Elastic Beanstalk/ECS.
+  - Configure environment variables: `ALLOWED_HOSTS`, `CLIENT_URL`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, `DATABASE_URL` (RDS Postgres), `REDIS_URL` (ElastiCache), `USE_S3=True`.
+  - Enable logging/metrics: CloudWatch (app logs, access logs), health checks, autoscaling targets.
+
+- [ ] Database & Data Migration
+  - Provision RDS PostgreSQL (14/15), `db.t3.small` or higher, Multi-AZ optional.
+  - Create snapshot/backup strategy.
+  - Run `python manage.py migrate` and load baseline demo data if needed.
+  - Switch `DATABASE_URL` and set `DB_SSL_REQUIRE=True`.
+
+- [ ] Object Storage
+  - Create S3 buckets for `static` and `media` with lifecycle policies and least-privileged IAM.
+  - Configure `django-storages` (`USE_S3=True`) y `AWS_*` envs; invalidate CloudFront upon deploy.
+
+- [ ] Payments
+  - Stripe: set live keys, set webhook to `https://api.skyterra.cl/api/payments/webhook/`.
+  - Coinbase Commerce: set live API key + webhook `https://api.skyterra.cl/api/payments/bitcoin/webhook/`.
+  - Rotate and store secrets in AWS SSM Parameter Store.
+
+- [ ] Security Hardening
+  - Set `DEBUG=False` in prod, `SECURE_SSL_REDIRECT=True`, HSTS 1y, cookies `Secure` + `SameSite=None`.
+  - Set CSP and frame-ancestors to allow only required sources (YouTube + `CLIENT_URL`).
+  - Enable rate limiting on Nginx for auth/payments.
+
+- [ ] Observability
+  - Optional Sentry DSN; structured logging (JSON) for Gunicorn; CloudWatch dashboards.
+
+- [ ] CI/CD
+  - GitHub Actions to build Docker image, push to ECR, deploy to ECS/EB with migration step.
+  - Frontend build to S3 + CloudFront invalidation on tag push.
+
+- [ ] Local/Dev Parity
+  - `.env` templates actualizados:
+    - Frontend dev: `VITE_API_BASE_URL=http://127.0.0.1:8000/api`.
+    - Backend dev: `CORS_ALLOWED_ORIGINS` y `CSRF_TRUSTED_ORIGINS` incluyen `localhost` y `127.0.0.1` (3000/5173).
+    - Producción: dominios reales, Postgres RDS y S3 habilitado.
+
+### Today’s Fixes (2025-08-09)
+
+- [x] Frontend `api.js`: forzar uso de `VITE_API_BASE_URL` en todos los entornos para evitar mezcla proxy/SSL.
+- [x] `.env` frontend local: `VITE_API_BASE_URL=http://127.0.0.1:8000/api`.
+- [x] Backend CORS/CSRF en dev: `CORS_ALLOWED_ORIGINS` explícito + `CORS_ALLOW_CREDENTIALS=True`; añadido fallback seguro en DEBUG para incluir `localhost/127.0.0.1` en puertos 3000/5173. Deshabilitado `CORS_ALLOW_ALL_ORIGINS` en DEBUG para que el backend responda con el origen específico (requisito cuando se usan cookies), corrigiendo el error CORS visto en frontend.
+- [x] Evitado redirecciones HTTPS en local: añadido `IS_LOCAL_DEV` en `settings.py` para no forzar `SECURE_SSL_REDIRECT` en 127.0.0.1/localhost.
+- [x] Frontend `api.js` (dev): forzar uso del proxy `/api` cuando `hostname` es `localhost`/`127.0.0.1`, ignorando `VITE_API_BASE_URL` para evitar CORS/SSL mix.
+- [x] Verificación manual de endpoints: `GET /api/`, `GET /api/properties/` ok en 127.0.0.1.

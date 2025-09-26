@@ -1,0 +1,251 @@
+/* Estilos globales - SkyTerra Portal */
+
+/* Tipografías principales */
+/* Local Helvetica fonts */
+@font-face {
+  font-family: 'Helvetica';
+  src: url('/fonts/helvetica-255/Helvetica.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Helvetica';
+  src: url('/fonts/helvetica-255/Helvetica-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Helvetica';
+  src: url('/fonts/helvetica-255/Helvetica-Oblique.ttf') format('truetype');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Helvetica';
+  src: url('/fonts/helvetica-255/Helvetica-BoldOblique.ttf') format('truetype');
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Helvetica';
+  src: url('/fonts/helvetica-255/helvetica-light-587ebe5a59211.ttf') format('truetype');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Resetear márgenes y padding */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  /* Glassmorphism base palette */
+  --glass-bg: rgba(22,27,34,0.75);
+  --glass-border: rgba(255,255,255,0.10);
+  --glass-text-primary: #212121;
+  --glass-text-secondary: #555555;
+}
+
+body {
+  font-family: 'Helvetica', Arial, sans-serif;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--glass-text-primary);
+  background-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  font-size: 14px;
+}
+
+/* Headings over glass surfaces */
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Helvetica', Arial, sans-serif;
+  font-weight: 700;
+  color: var(--glass-text-primary);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+/* Configuración de mapbox-gl */
+.mapboxgl-popup-content {
+  padding: 0;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  max-width: unset;
+  font-family: 'Helvetica', Arial, sans-serif;
+}
+
+.mapboxgl-popup-close-button {
+  font-size: 20px;
+  padding: 8px;
+  color: var(--text-secondary);
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.mapboxgl-popup-close-button:hover {
+  color: #111111;
+}
+
+/* Animaciones globales */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fadeIn {
+  animation: fadeIn 0.6s ease-out;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.slideUp {
+  animation: slideUp 0.4s ease-out;
+}
+
+/* Mejoras para visualización de tours */
+iframe {
+  border: none;
+  display: block;
+  border-radius: 8px;
+}
+
+/* Mejoras para scroll en contenedores con desbordamiento */
+.scroll-container {
+  scrollbar-width: thin;
+  scrollbar-color: #9CA3AF transparent;
+}
+
+.scroll-container::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scroll-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scroll-container::-webkit-scrollbar-thumb {
+  background-color: #9CA3AF;
+  border-radius: 3px;
+}
+
+.scroll-container::-webkit-scrollbar-thumb:hover {
+  background-color: #6B7280;
+}
+
+/* Optimizaciones para dispositivos móviles */
+@media (max-width: 768px) {
+  .mapboxgl-popup-content {
+    max-width: 280px;
+    padding: 16px;
+  }
+  
+  body {
+    font-size: 13px;
+  }
+}
+
+/* Transiciones suaves generales */
+.transition-all {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Legacy button/card classes deprecated in favor of MUI variants */
+.btn-primary, .btn-secondary, .card {
+  all: unset;
+}
+
+/* Input styles */
+.input-field {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--border-medium);
+  border-radius: 8px;
+  font-family: 'Helvetica', Arial, sans-serif;
+  font-size: 14px;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  transition: all 0.2s ease;
+}
+
+.input-field:focus {
+  outline: none;
+  border-color: #111111;
+  box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.1);
+}
+
+@keyframes glassFlow {
+  0% {
+    backdrop-filter: blur(10px) saturate(110%);
+    -webkit-backdrop-filter: blur(10px) saturate(110%);
+  }
+  50% {
+    backdrop-filter: blur(14px) saturate(130%);
+    -webkit-backdrop-filter: blur(14px) saturate(130%);
+  }
+  100% {
+    backdrop-filter: blur(10px) saturate(110%);
+    -webkit-backdrop-filter: blur(10px) saturate(110%);
+  }
+}
+
+.glass-hover:hover {
+  animation: glassFlow 6s ease-in-out infinite alternate;
+}
+
+/* Removed legacy global glass overrides and text shadows to allow theme variants to control style */
+/* Mapbox ctrl overrides kept in map components if needed */
+
+/* Custom Map Popup Override */
+.skyterra-popup .mapboxgl-popup-tip {
+  display: none; /* Hide default triangle */
+}
+
+.skyterra-popup .mapboxgl-popup-content {
+  position: relative; /* Needed for ::after positioning */
+}
+
+/* Replace triangle with subtle vertical line */
+.skyterra-popup .mapboxgl-popup-content::after {
+  content: "";
+  position: absolute;
+  bottom: -10px; /* Distance below popup */
+  left: 50%;
+  transform: translateX(-50%);
+  width: 2px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.45);
+  border-radius: 1px;
+}
